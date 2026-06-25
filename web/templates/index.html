@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Station &mdash; Chennai</title>
+<style>
+  :root {
+    --ink: #1c2521;
+    --paper: #f1efe6;
+    --panel: #ffffff;
+    --line: #d8d3c4;
+    --signal: #2f6f4f;
+    --signal-dim: #cfe3d6;
+    --alert: #b5482f;
+    --mono: "IBM Plex Mono", "SF Mono", Consolas, monospace;
+    --serif: "Source Serif 4", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .frame {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+  }
+
+  header.station {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 14px;
+    margin-bottom: 24px;
+  }
+
+  header.station h1 {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  header.station .meta {
+    text-align: right;
+    font-size: 11px;
+    color: #6b6457;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .station-id {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--signal);
+    margin-bottom: 4px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 18px;
+  }
+
+  @media (max-width: 720px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 18px 20px;
+  }
+
+  .panel h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #6b6457;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--signal);
+    display: inline-block;
+    margin-right: 6px;
+    box-shadow: 0 0 0 0 rgba(47,111,79,0.5);
+    animation: pulse 2.4s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(47,111,79,0.45); }
+    70% { box-shadow: 0 0 0 6px rgba(47,111,79,0); }
+    100% { box-shadow: 0 0 0 0 rgba(47,111,79,0); }
+  }
+
+  .readout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .readout {
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+  }
+  .readout .label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: #8a8270; margin-bottom: 4px;
+  }
+  .readout .value {
+    font-family: var(--serif);
+    font-size: 22px; font-weight: 600;
+  }
+  .readout .unit { font-size: 12px; color: #8a8270; margin-left: 2px; }
+
+  canvas#sensorChart {
+    width: 100%; height: 160px; display: block; margin-top: 14px;
+  }
+
+  .forecast-btn {
+    width: 100%;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 14px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .forecast-btn:hover { background: var(--signal); }
+  .forecast-btn:disabled { background: #b9b3a2; cursor: wait; }
+
+  .report-box {
+    margin-top: 16px;
+    white-space: pre-wrap;
+    font-size: 12.5px;
+    line-height: 1.6;
+    background: #fbfaf5;
+    border: 1px dashed var(--line);
+    padding: 14px 16px;
+    max-height: 420px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .report-box.visible { display: block; }
+
+  .empty-state {
+    font-size: 12px;
+    color: #8a8270;
+    border: 1px dashed var(--line);
+    padding: 16px;
+    text-align: center;
+  }
+
+  .error-state {
+    font-size: 12px;
+    color: var(--alert);
+    border: 1px solid var(--alert);
+    padding: 12px 14px;
+    margin-top: 12px;
+    display: none;
+  }
+  .error-state.visible { display: block; }
+
+  footer.station {
+    margin-top: 32px;
+    font-size: 11px;
+    color: #8a8270;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+
+  <header class="station">
+    <div>
+      <div class="station-id">Station 01 &middot; ESP32-1</div>
+      <h1>IoT Weather Station</h1>
+    </div>
+    <div class="meta">
+      Chennai, IN<br>
+      <span id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <div class="panel">
+      <h2><span><span class="dot"></span>Live Sensor Feed</span> <span id="lastUpdate">--</span></h2>
+
+      <div class="readout-grid">
+        <div class="readout">
+          <div class="label">Temperature</div>
+          <div class="value" id="rTemp">--<span class="unit">&deg;C</span></div>
+        </div>
+        <div class="readout">
+          <div class="label">Humidity</div>
+          <div class="value" id="rHumidity">--<span class="unit">%</span></div>
+        </div>
+        <div class="readout">
+          <div class="label">Air Quality (raw)</div>
+          <div class="value" id="rAir">--</div>
+        </div>
+        <div class="readout">
+          <div class="label">Readings Today</div>
+          <div class="value" id="rCount">--</div>
+        </div>
+      </div>
+
+      <canvas id="sensorChart"></canvas>
+      <div class="empty-state" id="noSensorData" style="display:none;">
+        No sensor_data.csv rows yet &mdash; start data_receiver.py and the ESP32 sender.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Next-Day Forecast</h2>
+      <button class="forecast-btn" id="forecastBtn">Run Forecast</button>
+      <div class="report-box" id="reportBox"></div>
+      <div class="error-state" id="errorBox"></div>
+    </div>
+
+  </div>
+
+  <footer class="station">
+    Models: XGBoost Classifier (weather class) &middot; XGBoost Regressor (next-day max temp).
+    Temperature is sourced from OpenWeather, not the ESP32 sensor, by design.
+  </footer>
+</div>
+
+<script>
+function tickClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+function drawChart(rows) {
+  const canvas = document.getElementById('sensorChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  if (!rows.length) return;
+
+  const temps = rows.map(r => parseFloat(r.temperature) || 0);
+  const min = Math.min(...temps), max = Math.max(...temps);
+  const pad = 8;
+  const range = (max - min) || 1;
+
+  ctx.strokeStyle = '#2f6f4f';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  temps.forEach((t, i) => {
+    const x = pad + (i / (temps.length - 1 || 1)) * (w - pad * 2);
+    const y = h - pad - ((t - min) / range) * (h - pad * 2);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = '#6b6457';
+  ctx.font = '10px monospace';
+  ctx.fillText(max.toFixed(1) + '\u00b0C', 2, 10);
+  ctx.fillText(min.toFixed(1) + '\u00b0C', 2, h - 2);
+}
+
+async function loadSensorData() {
+  try {
+    const res = await fetch('/sensor_data');
+    const json = await res.json();
+    const rows = (json.sensor_data || []);
+    document.getElementById('noSensorData').style.display = rows.length ? 'none' : 'block';
+    document.getElementById('rCount').textContent = rows.length;
+
+    if (rows.length) {
+      const last = rows[rows.length - 1];
+      document.getElementById('rTemp').innerHTML = parseFloat(last.temperature).toFixed(1) + '<span class="unit">&deg;C</span>';
+      document.getElementById('rHumidity').innerHTML = parseFloat(last.humidity).toFixed(1) + '<span class="unit">%</span>';
+      document.getElementById('rAir').textContent = last.air_quality_raw;
+      document.getElementById('lastUpdate').textContent = last.timestamp || '';
+      drawChart(rows);
+    }
+  } catch (e) {
+    console.error('sensor_data fetch failed', e);
+  }
+}
+
+document.getElementById('forecastBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('forecastBtn');
+  const box = document.getElementById('reportBox');
+  const err = document.getElementById('errorBox');
+  btn.disabled = true;
+  btn.textContent = 'Running models...';
+  err.classList.remove('visible');
+  box.classList.remove('visible');
+
+  try {
+    const res = await fetch('/run_prediction', { method: 'POST' });
+    const json = await res.json();
+    if (json.success) {
+      box.textContent = json.report;
+      box.classList.add('visible');
+    } else {
+      err.textContent = json.report || 'Prediction failed.';
+      err.classList.add('visible');
+    }
+  } catch (e) {
+    err.textContent = 'Could not reach the server: ' + e.message;
+    err.classList.add('visible');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run Forecast';
+  }
+});
+
+loadSensorData();
+setInterval(loadSensorData, 10000);
+</script>
+</body>
+</html>

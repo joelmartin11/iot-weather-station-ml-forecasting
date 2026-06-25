@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+web/uploads/*
+!web/uploads/.gitkeep
+data/sensor_data.csv
+ml/data/today_features.csv
+.vscode/
+
+# NOTE: .env and the trained .pkl models are intentionally NOT ignored.
+# This repo ships with a dummy OPENWEATHER_API_KEY and pre-trained models
+# so judges can clone and run without needing a real API key or retraining.
+# If you swap in a real API key, remove .env from version control at that
+# point (git rm --cached .env) and rotate the key if it was ever committed.
+#
+# esp32-firmware/esp32_sender.ino ships with PLACEHOLDER Wi-Fi credentials
+# (WIFI_SSID / WIFI_PASS / SERVER_IP). Replace them with real values before
+# flashing -- do not commit your real Wi-Fi password back into this file.
